@@ -88,7 +88,7 @@ def test_07_recipient_pickup(http_client, rasp_headers, seed_data):
     assert body["success"] is True 
     assert body["locker_id"] == "KR001_POX2"
 
-def test_08_tech_verify_and_service_close(http_client, admin_headers, seed_data):
+def test_08_tech_verify_and_service_close(local_http_client, admin_headers, seed_data):
     """ POST /api/auth/technician-verify i /api/machines/KR001/service-close - cykl serwisowy"""
     machine_id = seed_data["machine_id"]
     payload ={
@@ -96,13 +96,13 @@ def test_08_tech_verify_and_service_close(http_client, admin_headers, seed_data)
         "full_name": seed_data["technician_name"]
     }
 
-    res_verify = http_client.post("/api/auth/technician-verify", json=payload, headers=admin_headers)
+    res_verify = local_http_client.post("/api/auth/technician-verify", json=payload, headers=admin_headers)
     assert res_verify.status_code == 200
     body = res_verify.json()
     assert body["access_granted"] is True
     assert body["service_locker"] == "KR001_SRV1"
 
-    res_close = http_client.post(f"/api/machines/{machine_id}/service-close", headers=admin_headers)
+    res_close = local_http_client.post(f"/api/machines/{machine_id}/service-close", headers=admin_headers)
     assert res_close.status_code == 200
     body2 = res_close.json()
     assert body2["success"] is True

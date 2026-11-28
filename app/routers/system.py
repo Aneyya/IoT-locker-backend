@@ -1,10 +1,10 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app.database import get_db
-from app.database_model import *
-from app.schemas import *
-from app.security import *
+from database import get_db
+from database_model import *
+from schemas import *
+from security import *
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

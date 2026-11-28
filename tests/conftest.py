@@ -24,6 +24,12 @@ def http_client():
         yield client
 
 @pytest.fixture(scope="session")
+def local_http_client():
+# Klient komunikuje sie lokalnie
+    with httpx.Client(base_url="http://127.0.0.1", timeout=10.0) as client:
+        yield client
+
+@pytest.fixture(scope="session")
 def rasp_headers():
     return {"x-api-key": RASP_API_KEY}
 

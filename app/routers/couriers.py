@@ -3,10 +3,10 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from app.database import get_db
-from app.database_model import *
-from app.schemas import *
-from app.security import *
+from database import get_db
+from database_model import *
+from schemas import *
+from security import *
 
 router = APIRouter()
 sec_auth_token = HTTPBearer()

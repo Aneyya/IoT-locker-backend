@@ -9,9 +9,25 @@ logger = logging.getLogger(__name__)
 env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
 load_dotenv(env_path)
 
-ADMIN_API_KEY = os.getenv("ADMIN_API_KEY")
-RASP_API_KEY = os.getenv("RASP_API_KEY")
-if not ADMIN_API_KEY or not RASP_API_KEY:
+def parse_api_key_dict(env_var_name, fallback_var_name) -> dict[str, str]:
+    raw = os.getenv(env_var_name) or os.getenv(fallback_var_name) or ""
+    keys_dict: dict[str, str] = {}
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if ":" in item:
+            label, secret_val = item.split(":", 1)
+            keys_dict[label.strip()] = secret_val.strip()
+        else:
+            keys_dict[f"key_{len(keys_dict) + 1}"] = item
+
+    return keys_dict
+
+ADMIN_API_KEYS = parse_api_key_dict("ADMIN_API_KEYS", "ADMIN_API_KEY")
+RASP_API_KEYS = parse_api_key_dict("RASP_API_KEYS", "RASP_API_KEY")
+
+if not ADMIN_API_KEYS or not RASP_API_KEYS:
     logger.critical("BRAK KLUCZY API w zmiennych srodowiskowych!")
     raise RuntimeError("BRAK KLUCZY API w zmiennych srodowiskowych!")
 
@@ -23,24 +39,41 @@ if not PIN_PEPPER:
 ph = PasswordHasher()
 DUMMY_HASH = ph.hash("dummy_password_for_timing_protection")
 
+def find_matching_label(provided_key, valid_keys: dict[str, str]) -> str | None:
+    if not provided_key:
+        return None
+    provided_bytes = provided_key.encode("utf-8")
+    matched_label = None
+
+    for label, secret_val in valid_keys.items():
+        if secrets.compare_digest(provided_bytes, secret_val.encode("utf-8")):
+            matched_label = label
+
+    return matched_label
+
+
 def verify_admin_api_key(x_api_key: str = Header(None, alias="x-api-key")) -> str:
-    if not x_api_key or not secrets.compare_digest(x_api_key.encode('utf-8'), ADMIN_API_KEY.encode('utf-8'),):
+    owner = find_matching_label(x_api_key, ADMIN_API_KEYS)
+    if not owner:
         reason = "brak naglowka x-api-key" if not x_api_key else "nieprawidlowy klucz API"
         logger.warning(f"Odrzucono probe dostepu do zasobow ADMIN ({reason})")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="ERROR: Brak uprawnien administratora"
         )
+    logger.info(f"Autoryzacja ADMINA poprawna (owner={owner})")
     return x_api_key
 
 def verify_rasp_api_key(x_api_key: str = Header(None, alias="x-api-key")) -> str:
-    if not x_api_key or not secrets.compare_digest(x_api_key.encode('utf-8'), RASP_API_KEY.encode('utf-8')):
+    owner = find_matching_label(x_api_key, RASP_API_KEYS)
+    if not owner:
         reason = "brak naglowka x-api-key" if not x_api_key else "nieprawidlowy klucz API"
         logger.warning(f"Odrzucono probe dostepu urzadzenia IoT ({reason})")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="ERROR: Brak autoryzacji urzadzenia IoT (nieprawidlowy API KEY)"
         )
+    logger.info(f"Autoryzacja MASZYNY poprawna (owner={owner})")
     return x_api_key
 
 def hash_password(password: str) -> str:

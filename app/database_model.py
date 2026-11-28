@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
-from app.database import Base
+from database import Base
 
 class Machine(Base):
     __tablename__= "machines"

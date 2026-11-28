@@ -61,3 +61,17 @@ def test_nginx_rate_limit_login(http_client, rasp_headers):
         statuses.append(res.status_code)
 
     assert 429 in statuses, f"Oczekiwano blokady 429 Too Many Requests, otrzymano: {statuses}"
+
+def test_sec_service_endpoint(http_client, admin_headers, seed_data):
+    """ Weryfikacja izolacji endpointow serwisowych przed dostepem z zewnatrz"""
+    machine_id = seed_data["machine_id"]
+    payload ={
+        "machine_id": machine_id, 
+        "full_name": seed_data["technician_name"]
+    }
+
+    res_verify = http_client.post("/api/auth/technician-verify", json=payload, headers=admin_headers)
+    assert res_verify.status_code == 403
+
+    res_close = http_client.post(f"/api/machines/{machine_id}/service-close", headers=admin_headers)
+    assert res_close.status_code == 403

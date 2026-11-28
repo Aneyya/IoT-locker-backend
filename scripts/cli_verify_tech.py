@@ -14,7 +14,7 @@ def main():
     print("-"*50)
     
     if not ADMIN_API_KEY:
-        print("Blad: Brak ADMIN_API_KEY w pliku .env!")
+        print("Blad: Brak ADMIN_API_KEY lub bledny URL w pliku .env!")
         return
 
     headers = {"x-api-key": ADMIN_API_KEY}

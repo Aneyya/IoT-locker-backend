@@ -101,6 +101,11 @@ Upewnij się, że masz zainstalowanego Pythona (najlepiej 3.14) oraz serwer Ngin
 python3 -m venv venv
 source venv/bin/activate  # Dla systemu Linux
 ```
+Aby skrypty pomocnicze np (seed.py) oraz testy uruchamiane z głownego katalogu widziały moduły wewnątrz 'app/' dodaj sciezke 'app' do pliku '.pth' w srodowisku wirtualnym
+```bash
+echo "\$(pwd)/app" > venv/lib/python3.14/site-packages/iot_locker_app.pth
+```
+(Alternatywnie możesz uruchamiać skrypt z profiksem PYTHONPATH=app)
 
 ### 3. Instalacja wymaganych pakietów
 Dzięki plikowi `requirements.txt` instalacja jest zautomatyzowana:

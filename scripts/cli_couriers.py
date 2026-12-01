@@ -52,6 +52,7 @@ def add_courier(db: Session):
 
 def delete_courier(db: Session):
     print("\n---- Usuwanie kuriera ----")
+    list_couriers(db)
     login = input("Podaj login kuriera do usuniecia: ").strip()
 
     courier = db.query(Courier).filter(Courier.courier_login == login).first()

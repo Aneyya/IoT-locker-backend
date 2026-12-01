@@ -72,7 +72,7 @@ def courier_login(
         )
 
     session_token, session_token_hash = generate_session_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=30)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
 
     try: 
         courier.token_session = session_token_hash

@@ -67,6 +67,7 @@ def add_machine_with_lockers(db: Session):
 
 def delete_machine(db: Session):
     print("\n---- Usuwanie maszyny ----")
+    list_machines(db)
     machine_id = input("Podaj ID maszyny do usuniecia: ").strip()
     
     machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()

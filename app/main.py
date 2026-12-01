@@ -60,5 +60,5 @@ if __name__ == "__main__":
         port=8000,
         proxy_headers=True,
         forwarded_allow_ips=["127.0.0.1", "::1"],
-        reload=True # na czas testow
+        reload=False # na czas testow True 
     )

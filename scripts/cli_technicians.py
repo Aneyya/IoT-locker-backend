@@ -48,6 +48,7 @@ def add_technician(db: Session):
 
 def delete_technician(db: Session):
     print("\n--- Usuwanie serwisanta ---")
+    list_technicians(db)
     try:
         tech_id = int(input("Podaj ID serwisanta do usuniecia: ").strip())
     except ValueError:

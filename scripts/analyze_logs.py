@@ -12,7 +12,7 @@ MAX_ROTATED_FILES = 3
 NGINX_LOG_PATH = Path(os.getenv("NGINX_ACCESS_LOG", "/var/log/nginx/locker_access.log"))
 NGINX_ERROR_PATH = Path(os.getenv("NGINX_ERROR_LOG", "/var/log/nginx/locker_error.log"))
 APP_LOG_PATH = Path(os.getenv("APP_LOG_PATH", "logs/app.log"))
-APP_ERROR_PATH = Path(os.getenv("APP_ERROR_PATH", "logs/error.log"))
+APP_ERROR_PATH = Path(os.getenv("APP_ERROR_PATH", "logs/errors.log"))
 REPORTS_DIR = Path("reports")
 
 NGINX_RE = re.compile(

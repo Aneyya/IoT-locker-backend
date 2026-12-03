@@ -2,15 +2,15 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from database import get_db
-from database_model import *
-from schemas import *
-from security import *
+import database_model as dbm
+import schemas as sch
+from security import verify_admin_api_key, verify_rasp_api_key
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 # System
-@router.get("/api/machines/{machine_id}/lockers", tags=["Maszyna IoT"], response_model=MachineStatusResponse)
+@router.get("/api/machines/{machine_id}/lockers", tags=["Maszyna IoT"], response_model=sch.MachineStatusResponse)
 def get_machine_lockers(
     machine_id: str,
     api_key: str = Depends(verify_rasp_api_key),
@@ -18,7 +18,7 @@ def get_machine_lockers(
 
     logger.info(f"Pobieranie stanu skrytek dla maszyny {machine_id}")
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Nie znaleziono maszyny {machine_id} podczas pobierania skrytek")
         raise HTTPException(
@@ -26,7 +26,7 @@ def get_machine_lockers(
             detail=f"Maszyna {machine_id} nie istnieje w bazie"
         )
 
-    lockers = db.query(Locker).filter(Locker.machine_id == machine_id).all()
+    lockers = db.query(dbm.Locker).filter(dbm.Locker.machine_id == machine_id).all()
 
     return {
         "machine_id": machine_id,
@@ -36,15 +36,15 @@ def get_machine_lockers(
     }
 
 # Admin
-@router.post("/api/auth/technician-verify", tags=["Admin"], response_model=TechnicianVerifyResponse)
+@router.post("/api/auth/technician-verify", tags=["Admin"], response_model=sch.TechnicianVerifyResponse)
 def verify_technician(
-    payload: TechnicianVerifyRequest,
+    payload: sch.TechnicianVerifyRequest,
     api_key: str = Depends(verify_admin_api_key),
     db: Session = Depends(get_db)):
 
     logger.info(f"Proba weryfikacji technika {payload.full_name} na maszynie {payload.machine_id}")
 
-    machine = db.query(Machine).filter(Machine.machine_id == payload.machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == payload.machine_id).first()
     if not machine:
         logger.warning(f"Przerwana weryfikacja technika: maszyna {payload.machine_id} nie istnieje")
         raise HTTPException(
@@ -52,11 +52,11 @@ def verify_technician(
             detail=f"Maszyna {payload.machine_id} nie istnieje w bazie"
         )
 
-    technician = db.query(Technician).filter(Technician.full_name == payload.full_name).first()
+    technician = db.query(dbm.Technician).filter(dbm.Technician.full_name == payload.full_name).first()
     if not technician:
         logger.warning(f"Nieudana weryfikacja technika {payload.full_name} na maszynie {payload.machine_id}")
         try: 
-            fail_log = ServiceLog(
+            fail_log = dbm.ServiceLog(
                 machine_id=payload.machine_id,
                 tech_id=None,
                 action="REMOTE_VERIFY_FAILED"
@@ -78,7 +78,7 @@ def verify_technician(
         )
 
     try:
-        success_log = ServiceLog(
+        success_log = dbm.ServiceLog(
             machine_id=payload.machine_id,
             tech_id=technician.tech_id,
             action="REMOTE_VERIFY_SUCCESS"
@@ -105,7 +105,7 @@ def verify_technician(
     }
 
 #Endpoint czysto prototypowy przez brak czujników na skrytkach
-@router.post("/api/machines/{machine_id}/service-close", tags=["Admin"], response_model=SuccessResponse)
+@router.post("/api/machines/{machine_id}/service-close", tags=["Admin"], response_model=sch.SuccessResponse)
 def close_service_locker(
     machine_id: str,
     api_key: str = Depends(verify_admin_api_key),
@@ -113,7 +113,7 @@ def close_service_locker(
     
     logger.info(f"Zamykanie skrytki serwisowej na maszynie {machine_id}")
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Nie znaleziono maszyny {machine_id} podczas zamykania skrytki serwisowej")
         raise HTTPException(
@@ -129,7 +129,7 @@ def close_service_locker(
         )
     
     try:
-        success_close_log = ServiceLog(
+        success_close_log = dbm.ServiceLog(
             machine_id=machine_id,
             tech_id=None,
             action = "SERVICE_CLOSE_SUCCESS"

@@ -1,7 +1,3 @@
-import sys
-import os
-
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.database_model import Machine, Locker, Package, ServiceLog
@@ -30,7 +26,7 @@ def add_machine_with_lockers(db: Session):
         return
 
     address = input("Podaj adres maszyny: ").strip()
-    service_locker_id = input("Podaj ID skrytki serwisowej (np. S1): ").strip()
+    service_locker_id = input("Podaj ID skrytki serwisowej (np. IDMASZYNY_SRV1): ").strip()
 
     try:
         lockers_count = int(input("Ile skrytek ma posiadac ta maszyna? (np. 10): ").strip())

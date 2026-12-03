@@ -52,7 +52,7 @@ def test_api_missing_invalid_api_key(http_client, seed_data):
 def test_nginx_rate_limit_login(http_client, rasp_headers):
     """ Weryfikacja ochrony przed brute-force na logowaniu kuriera (limit 1r/s, burst=3) """
     statuses = []
-    for _ in range(5):
+    for _ in range(6):
         res = http_client.post(
             "/api/auth/courier-login",
             json = {"courier_login": "nieistniejacy", "password": "blednehaslo12345!"},

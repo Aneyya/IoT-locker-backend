@@ -1,7 +1,5 @@
-import sys, os, getpass
+import getpass
 from sqlalchemy.orm import Session
-
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.database import SessionLocal
 from app.database_model import Courier, Package
 from app.security import hash_password

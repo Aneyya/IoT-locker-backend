@@ -21,14 +21,14 @@ app = FastAPI(
 async def log_requests_middleware(request: Request, call_next):
     start_time = time.perf_counter()
     req_id = uuid.uuid4().hex[:8]
-    real_ip = request.client.host if request.client else "unknow"
+    real_ip = request.client.host if request.client else "unknown"
 
     ip_token = client_ip_ctx.set(real_ip)
     req_token = request_id_ctx.set(req_id)
 
     try: 
         response = await call_next(request)
-        duration_ms = (time.perf_counter() - start_time)
+        duration_ms = (time.perf_counter() - start_time) * 1000
         logger.info(
             f"{request.method} {request.url.path} -> {response.status_code} ({duration_ms:.1f}ms)"
         )

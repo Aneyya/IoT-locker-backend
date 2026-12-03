@@ -36,7 +36,7 @@ def test_03_courier_login(http_client, rasp_headers, seed_data, secure_state):
     assert body["authenticated"] is True
     secure_state.set("courier_token", body["token_session"])
 
-def test_04_get__courier_pickups(http_client, rasp_headers, seed_data, secure_state):
+def test_04_get_courier_pickups(http_client, rasp_headers, seed_data, secure_state):
     """ GET /api/machines/KR001/courier/pickups - lista paczek do odbioru przez kuriera """
     token = secure_state.get("courier_token")
     assert token is not None, "Brak tokenu w keyring, uruchom najpierw test_03"
@@ -75,7 +75,7 @@ def test_06_courier_deliver(http_client, rasp_headers, seed_data, secure_state):
     assert body["success"] is True    
 
 def test_07_recipient_pickup(http_client, rasp_headers, seed_data):
-    """ POST /api/machines/KR001/recipient/pickup - odbior pacczki """
+    """ POST /api/machines/KR001/recipient/pickup - odbior paczki """
     machine_id = seed_data["machine_id"]
     payload = {
         "recipient_phone": seed_data["pickup_phone"],

@@ -86,7 +86,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
-def hash_secret(secret_data: str) -> str:
+def hash_secret(secret_data) -> str:
     salted = f"{PIN_PEPPER}:{secret_data}".encode("utf-8")
     return hashlib.sha256(salted).hexdigest()
 

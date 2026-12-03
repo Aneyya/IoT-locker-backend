@@ -6,7 +6,7 @@ import os
 client_ip_ctx: ContextVar[str] = ContextVar("client_ip", default="-")
 request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 
-class RequsetContextFilter(logging.Filter):
+class RequestContextFilter(logging.Filter):
     def filter(self, record):
         record.client_ip = client_ip_ctx.get()
         record.request_id = request_id_ctx.get()
@@ -20,7 +20,7 @@ def setup_logging():
         datefmt="%d-%m-%Y %H:%M:%S"
     )
 
-    context_filter = RequsetContextFilter()
+    context_filter = RequestContextFilter()
 
     console_handler = logging.StreamHandler()
     console_handler.setLevel(logging.INFO)

@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from database import get_db
-from database_model import *
-from schemas import *
-from security import *
+import database_model as dbm
+import schemas as sch
+import security as sec
 
 router = APIRouter()
 sec_auth_token = HTTPBearer()
@@ -18,8 +18,8 @@ def get_current_courier(
 
     x_auth_token = credentials.credentials
             
-    hashed_auth_token = hash_secret(x_auth_token)
-    courier = db.query(Courier).filter(Courier.token_session == hashed_auth_token).first()
+    hashed_auth_token = sec.hash_secret(x_auth_token)
+    courier = db.query(dbm.Courier).filter(dbm.Courier.token_session == hashed_auth_token).first()
     
     if not courier:
         logger.warning("Proba uzycia nieprawidlowego lub nieaktywnego tokenu sesji kuriera")
@@ -51,18 +51,18 @@ def get_current_courier(
     return courier
 
 # Kurier
-@router.post("/api/auth/courier-login", tags=["Kurier"], response_model=CourierLoginResponse)
+@router.post("/api/auth/courier-login", tags=["Kurier"], response_model=sch.CourierLoginResponse)
 def courier_login(
-    payload: CourierLoginRequest, 
+    payload: sch.CourierLoginRequest, 
     db: Session = Depends(get_db), 
-    api_key: str = Depends(verify_rasp_api_key)):
+    api_key: str = Depends(sec.verify_rasp_api_key)):
 
     logger.info(f"Proba logowania kuriera {payload.courier_login}")
 
-    courier = db.query(Courier).filter(Courier.courier_login == payload.courier_login).first()
+    courier = db.query(dbm.Courier).filter(dbm.Courier.courier_login == payload.courier_login).first()
 
-    password_to_check = courier.password_hash if courier else DUMMY_HASH
-    is_valid = verify_password(payload.password, password_to_check)
+    password_to_check = courier.password_hash if courier else sec.DUMMY_HASH
+    is_valid = sec.verify_password(payload.password, password_to_check)
 
     if not courier or not is_valid:
         logger.warning(f"Nieudane logowanie kuriera (bledny login ub haslo): {payload.courier_login}")
@@ -71,7 +71,7 @@ def courier_login(
             detail="ERROR: Bledny login lub haslo"
         )
 
-    session_token, session_token_hash = generate_session_token()
+    session_token, session_token_hash = sec.generate_session_token()
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
 
     try: 
@@ -94,11 +94,11 @@ def courier_login(
         "message": "Zalogowano pomyslnie"
         }
 
-@router.post("/api/auth/courier-logout", tags=["Kurier"], response_model=SuccessResponse)
+@router.post("/api/auth/courier-logout", tags=["Kurier"], response_model=sch.SuccessResponse)
 def courier_logout(
-    api_key: str = Depends(verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_api_key),
     db: Session = Depends(get_db), 
-    courier: Courier = Depends(get_current_courier)):
+    courier: dbm.Courier = Depends(get_current_courier)):
 
     try:
         courier.token_session = None
@@ -116,14 +116,14 @@ def courier_logout(
     logger.info(f"Wylogowanie kuriera: {courier.courier_login}")
     return {"success": True, "message":"Wylogowano"}
 
-@router.get("/api/machines/{machine_id}/courier/pickups", tags=["Kurier"], response_model=CourierPickupsResponse)
+@router.get("/api/machines/{machine_id}/courier/pickups", tags=["Kurier"], response_model=sch.CourierPickupsResponse)
 def get_courier_pickups(
     machine_id: str,
-    api_key: str = Depends(verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_api_key),
     db: Session = Depends(get_db), 
-    courier: Courier = Depends(get_current_courier)):
+    courier: dbm.Courier = Depends(get_current_courier)):
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Kurier {courier.courier_login} zapytal o nieistniejaca maszyne {machine_id}")
         raise HTTPException(
@@ -131,11 +131,11 @@ def get_courier_pickups(
             detail="ERROR: Maszyna o podanym ID nie istnieje"
         )
 
-    packages_to_pickup = db.query(Package).join(
-        Locker, Locker.package_number == Package.package_number
+    packages_to_pickup = db.query(dbm.Package).join(
+        dbm.Locker, dbm.Locker.package_number == dbm.Package.package_number
     ).filter(
-        Locker.machine_id == machine_id,
-        Package.status == "AWAITING_COURIER"
+        dbm.Locker.machine_id == machine_id,
+        dbm.Package.status == "AWAITING_COURIER"
     ).all()
 
     if not packages_to_pickup:
@@ -147,7 +147,7 @@ def get_courier_pickups(
         }
 
     package_numbers = [p.package_number for p in packages_to_pickup]
-    lockers = db.query(Locker).filter(Locker.machine_id == machine_id, Locker.package_number.in_(package_numbers)).all()
+    lockers = db.query(dbm.Locker).filter(dbm.Locker.machine_id == machine_id, dbm.Locker.package_number.in_(package_numbers)).all()
     lockers_list = [str(l.locker_id) for l in lockers]
 
     logger.info(f"Kurier {courier.courier_login} pobral liste skrytek do odbioru na maszynie {machine_id}: {lockers_list}")
@@ -158,14 +158,14 @@ def get_courier_pickups(
         "lockers_to_open": lockers_list
     }
 
-@router.post("/api/machines/{machine_id}/courier/confirm-pickups", tags=["Kurier"], response_model=CourierPickupsResponse)
+@router.post("/api/machines/{machine_id}/courier/confirm-pickups", tags=["Kurier"], response_model=sch.CourierPickupsResponse)
 def confirm_courier_pickups(
     machine_id: str, 
-    api_key: str = Depends(verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_api_key),
     db: Session = Depends(get_db), 
-    courier: Courier = Depends(get_current_courier)):
+    courier: dbm.Courier = Depends(get_current_courier)):
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Potwierdzenie odbioru odrzucone: maszyna {machine_id} nie istnieje")
         raise HTTPException(
@@ -173,11 +173,11 @@ def confirm_courier_pickups(
             detail="ERROR: Maszyna o podanym ID nie istnieje"
         )
 
-    packages_to_pickup = db.query(Package).join(
-        Locker, Locker.package_number == Package.package_number
+    packages_to_pickup = db.query(dbm.Package).join(
+        dbm.Locker, dbm.Locker.package_number == dbm.Package.package_number
     ).filter(
-        Locker.machine_id == machine_id,
-        Package.status == "AWAITING_COURIER"
+        dbm.Locker.machine_id == machine_id,
+        dbm.Package.status == "AWAITING_COURIER"
     ).all()
 
     if not packages_to_pickup:
@@ -196,9 +196,9 @@ def confirm_courier_pickups(
             package.courier_login = courier.courier_login
             picked_packages.append(package.package_number)
     
-            locker = db.query(Locker).filter(
-            Locker.machine_id == machine_id,
-            Locker.package_number == package.package_number
+            locker = db.query(dbm.Locker).filter(
+            dbm.Locker.machine_id == machine_id,
+            dbm.Locker.package_number == package.package_number
             ).first()
     
             if locker:
@@ -224,15 +224,15 @@ def confirm_courier_pickups(
         "lockers_to_open": lockers_to_open
     }
 
-@router.post("/api/machines/{machine_id}/courier/deliver", tags=["Kurier"], response_model=CourierDeliveryResponse)
+@router.post("/api/machines/{machine_id}/courier/deliver", tags=["Kurier"], response_model=sch.CourierDeliveryResponse)
 def courier_deliver(
     machine_id: str, 
-    payload: CourierDeliverRequest,
-    api_key: str = Depends(verify_rasp_api_key), 
+    payload: sch.CourierDeliverRequest,
+    api_key: str = Depends(sec.verify_rasp_api_key), 
     db: Session = Depends(get_db), 
-    courier: Courier = Depends(get_current_courier)):
+    courier: dbm.Courier = Depends(get_current_courier)):
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Dostawa odrzucona: maszyna {machine_id} nie istnieje")
         raise HTTPException(
@@ -240,9 +240,9 @@ def courier_deliver(
             detail="ERROR: Maszyna o podanym ID nie istnieje"
         )
 
-    package = db.query(Package).filter(
-        Package.package_number == payload.package_number,
-        Package.courier_login == courier.courier_login
+    package = db.query(dbm.Package).filter(
+        dbm.Package.package_number == payload.package_number,
+        dbm.Package.courier_login == courier.courier_login
     ).first()
 
     if not package:
@@ -267,9 +267,9 @@ def courier_deliver(
             detail="To nie jest docelowa maszyna tej paczki. Nie mozna jej dostarczyc"
         )
 
-    free_locker = db.query(Locker).filter(
-        Locker.machine_id == machine_id,
-        Locker.status == "AVAILABLE"
+    free_locker = db.query(dbm.Locker).filter(
+        dbm.Locker.machine_id == machine_id,
+        dbm.Locker.status == "AVAILABLE"
     ).with_for_update().first()
 
     if not free_locker:
@@ -279,7 +279,7 @@ def courier_deliver(
             detail="Brak wolnych skrytek w tej maszynie"
         )
 
-    pin_code, pin_code_hash = generate_pin_code()
+    pin_code, pin_code_hash = sec.generate_pin_code()
 
     try:
         package.status = "AWAITING_RECIPIENT"

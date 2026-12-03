@@ -2,24 +2,24 @@ import secrets, logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from database import get_db
-from database_model import *
-from schemas import *
-from security import *
+import database_model as dbm
+import schemas as sch
+import security as sec
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 # Klient
-@router.post("/api/machines/{machine_id}/recipient/pickup", tags=["Klienci"], response_model=ClientPickupResponse)
+@router.post("/api/machines/{machine_id}/recipient/pickup", tags=["Klienci"], response_model=sch.ClientPickupResponse)
 def recipient_pickup(
     machine_id: str, 
-    payload: RecipientPickupRequest,
-    api_key: str = Depends(verify_rasp_api_key),
+    payload: sch.RecipientPickupRequest,
+    api_key: str = Depends(sec.verify_rasp_api_key),
     db: Session = Depends(get_db)):
 
     logger.info(f"Proba odbioru paczki na maszynie {machine_id} telefon: {payload.recipient_phone}")
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Odbior paczki odrzucony: maszyna {machine_id} nie istnieje")
         raise HTTPException(
@@ -27,22 +27,22 @@ def recipient_pickup(
             detail="ERROR: Maszyna o podanym ID nie istnieje"
         )
 
-    occupied_lockers = db.query(Locker).filter(
-        Locker.machine_id == machine_id,
-        Locker.status == "OCCUPIED",
-        Locker.package_number != None,
-        Locker.pin_code != None,
+    occupied_lockers = db.query(dbm.Locker).filter(
+        dbm.Locker.machine_id == machine_id,
+        dbm.Locker.status == "OCCUPIED",
+        dbm.Locker.package_number != None,
+        dbm.Locker.pin_code != None,
     ).all()
 
     matched_locker = None
     matched_package = None
-    hashed_pin_code = hash_secret(str(payload.pin_code))
+    hashed_pin_code = sec.hash_secret(str(payload.pin_code))
 
     for locker in occupied_lockers:
-        package = db.query(Package).filter(
-            Package.package_number == locker.package_number,
-            Package.recipient_phone == payload.recipient_phone,
-            Package.status == "AWAITING_RECIPIENT"
+        package = db.query(dbm.Package).filter(
+            dbm.Package.package_number == locker.package_number,
+            dbm.Package.recipient_phone == payload.recipient_phone,
+            dbm.Package.status == "AWAITING_RECIPIENT"
         ).first()
 
         if package and secrets.compare_digest(locker.pin_code, hashed_pin_code):
@@ -83,16 +83,16 @@ def recipient_pickup(
         "locker_id": matched_locker.locker_id
     }
             
-@router.post("/api/machines/{machine_id}/sender/create-package", tags=["Klienci"], response_model=ClientSenderResponse)
+@router.post("/api/machines/{machine_id}/sender/create-package", tags=["Klienci"], response_model=sch.ClientSenderResponse)
 def sender_create_package(
     machine_id: str, 
-    payload: SenderCreateRequest,
-    api_key: str = Depends(verify_rasp_api_key),
+    payload: sch.SenderCreateRequest,
+    api_key: str = Depends(sec.verify_rasp_api_key),
     db: Session = Depends(get_db)):
 
     logger.info(f"Rozpoczecie nadania paczki na maszynie {machine_id} do maszyny docelowej {payload.target_machine_id}")
 
-    machine = db.query(Machine).filter(Machine.machine_id == machine_id).first()
+    machine = db.query(dbm.Machine).filter(dbm.Machine.machine_id == machine_id).first()
     if not machine:
         logger.warning(f"Nadanie odrzucone: maszyna nadawcza {machine_id} nie istnieje")
         raise HTTPException(
@@ -100,8 +100,8 @@ def sender_create_package(
             detail="ERROR: Maszyna o podanym ID nie istnieje"
         )
 
-    target_machine = db.query(Machine).filter(
-        Machine.machine_id == payload.target_machine_id
+    target_machine = db.query(dbm.Machine).filter(
+        dbm.Machine.machine_id == payload.target_machine_id
     ).first()
 
     if not target_machine:
@@ -111,9 +111,9 @@ def sender_create_package(
             detail=f"Maszyna docelowa {payload.target_machine_id} nie istnieje"
         )
 
-    free_locker = db.query(Locker).filter(
-        Locker.machine_id == machine_id,
-        Locker.status == "AVAILABLE"
+    free_locker = db.query(dbm.Locker).filter(
+        dbm.Locker.machine_id == machine_id,
+        dbm.Locker.status == "AVAILABLE"
     ).with_for_update().first()
 
     if not free_locker:
@@ -125,7 +125,7 @@ def sender_create_package(
 
     for _ in range(5):
         package_number = secrets.randbelow(900000000) + 100000000
-        existing_package = db.query(Package).filter(Package.package_number == package_number).first()
+        existing_package = db.query(dbm.Package).filter(dbm.Package.package_number == package_number).first()
         if not existing_package:
             break
     else:
@@ -136,7 +136,7 @@ def sender_create_package(
         )
 
     try:
-        new_package = Package(
+        new_package = dbm.Package(
             package_number = package_number,
             recipient_phone = payload.recipient_phone,
             target_machine_id = payload.target_machine_id,

@@ -1,5 +1,5 @@
 import gzip, os, re
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Iterator
@@ -157,7 +157,7 @@ def analyze_app_log(path: Path) -> dict:
         "adresy_ip": Counter(),
         "zdarzenia_autoryzacji": [],
         "zdarzenia_serwisowe": [],
-        "uzycie_klucza_api": Counter(),
+        "uzycie_klucza_api": defaultdict(Counter),
         "ostrzezenia_bledy": [],
     }
 
@@ -165,9 +165,10 @@ def analyze_app_log(path: Path) -> dict:
         print(f"[!] Nie znaleziono plikow aplikacji dla: {path}")
         return stats
 
-    auth_keywords = ("login", "logowan", "hasl", "password", "auth", "niepoprawn", "401", "403")
-    service_keywords = ("serwis", "service", "techni", "kod serwis", "tryb serwis")
-    key_pattern = re.compile(r'(?:klucz|key|label)[=:\s]+([a-zA-Z0-9_-]+)', re.IGNORECASE)
+    auth_keywords = ("logowani", "wylogowani", "token", "/api/auth")
+    service_keywords = ("serwis", "technik")
+    owner_pattern = re.compile(r'\bowner=([a-zA-Z0-9_-]+)', re.IGNORECASE)
+    auth_entry_pattern = re.compile(r'Autoryzacja\s+([A-Z0-9_-]+)\s+poprawna', re.IGNORECASE)
 
     for line in lines:
         line = line.strip()
@@ -191,9 +192,12 @@ def analyze_app_log(path: Path) -> dict:
         if ip and ip != "-":
             stats["adresy_ip"][ip] += 1
 
-        key_match = key_pattern.search(msg)
-        if key_match:
-            stats["uzycie_klucza_api"][key_match.group(1)] += 1
+        owner_match = owner_pattern.search(msg)
+        if owner_match:
+            owner_name = owner_match.group(1)
+            entity_match = auth_entry_pattern.search(msg)
+            label = f"{owner_name} ({entity_match.group(1)})" if entity_match else owner_name
+            stats["uzycie_klucza_api"][label][ip] += 1
 
         if any(kw in msg_lower for kw in auth_keywords):
             stats["zdarzenia_autoryzacji"].append(f"[{ts}] ({level}) ip={ip} | {msg}")
@@ -303,9 +307,18 @@ def build_report_text(nginx_access, nginx_error, app_stats, app_errors, now_iso)
     lines.append(f"  Poziomy logow              : {dict(app_stats['poziomy'])}")
 
     if app_stats["uzycie_klucza_api"]:
-        lines.append("\n  Wykryte uzycie kluczy API:")
-        for label, count in app_stats["uzycie_klucza_api"].most_common():
-            lines.append(f"    - {label}: {count}")
+        lines.append("\n  Wykryte uzycie kluczy API :")
+
+        sorted_keys = sorted(
+            app_stats["uzycie_klucza_api"].items(),
+            key=lambda item: sum(item[1].values()),
+            reverse=True,
+        )
+
+        for label, ip_count in sorted_keys:
+            total = sum(ip_count.values())
+            ips_str = ", ".join(f"{ip} ({cnt} razy)" for ip, cnt in ip_count.most_common())
+            lines.append(f"    - {label:<22}: {total:<4} | IP: {ips_str}")
 
     lines.append(f"\n  Zdarzenia trybu serwisowego / technikow ({len(app_stats['zdarzenia_serwisowe'])}):")
     for ev in app_stats["zdarzenia_serwisowe"][-15:]:

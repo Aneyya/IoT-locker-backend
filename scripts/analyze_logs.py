@@ -70,6 +70,41 @@ def iter_log_lines(base_path: Path, max_files = MAX_ROTATED_FILES) -> tuple[list
 
     return loaded_names, reader()
 
+def format_ts(raw_ts: str) -> str:
+    if "T" in raw_ts:
+        dt_part = raw_ts.split("+")[0].split("Z")[0]
+        date_str, time_str = dt_part.split("T", 1)
+        yyyy, mm, dd = date_str.split("-")
+        return f"{dd}-{mm}-{yyyy} {time_str}"
+    
+    return raw_ts
+
+def group_events(events: list[dict]) -> list[str]:
+    grouped = defaultdict(lambda: {"count": 0, "ips": Counter(), "first_ts": "", "last_ts": ""})
+
+    for ev in events:
+        entry = grouped[ev["key"]]
+        entry["count"] += 1
+        entry["ips"][ev["ip"]] += 1
+        ts_clean = format_ts(ev["ts"])
+        if not entry["first_ts"]:
+            entry["first_ts"] = ts_clean
+        entry["last_ts"] = ts_clean
+
+    sorted_items = sorted(grouped.items(), key=lambda x: x[1]["count"], reverse=True)
+    result = []
+    for key, info in sorted_items:
+        ips_str = ", ".join(f"{ip} ({cnt}x)" for ip, cnt in info["ips"].most_common())
+        first_dt, last_dt = info["first_ts"], info ["last_ts"]
+        if first_dt == last_dt:
+            time_span = first_dt
+        elif first_dt[:10] == last_dt[:10]:
+            time_span = f"{first_dt} - {last_dt[11:]}"
+        else:
+            time_span = f"{first_dt} - {last_dt}"
+        result.append(f"[{info['count']}x] {key} | IP: {ips_str} | czas: {time_span}")
+    return result
+
 
 def analyze_nginx_access(path: Path) -> dict:
     loaded_files, lines = iter_log_lines(path)
@@ -113,9 +148,11 @@ def analyze_nginx_access(path: Path) -> dict:
         stats["endpointy"][endpoint] += 1
 
         if status >= 400:
-            stats["zdarzenia_bezpieczenstwa"].append(
-                f"[{data['timestamp']}] {ip} -> {endpoint} (HTTP {status}, rt={data['rt']}s)"
-            )
+            stats["zdarzenia_bezpieczenstwa"].append({
+                "key": f"{endpoint} -> HTTP {status}",
+                "ip": ip,
+                "ts": data["timestamp"],
+            })
 
     return stats
 
@@ -200,13 +237,14 @@ def analyze_app_log(path: Path) -> dict:
             stats["uzycie_klucza_api"][label][ip] += 1
 
         if any(kw in msg_lower for kw in auth_keywords):
-            stats["zdarzenia_autoryzacji"].append(f"[{ts}] ({level}) ip={ip} | {msg}")
+            if not msg.startswith(("POST ", "GET ")):
+                stats["zdarzenia_autoryzacji"].append({"key": f"({level}) {msg}", "ip": ip, "ts": ts})
 
         if any(kw in msg_lower for kw in service_keywords):
             stats["zdarzenia_serwisowe"].append(f"[{ts}] ({level}) ip={ip} | {msg}")
 
         if level in ("WARNING", "ERROR", "CRITICAL"):
-            stats["ostrzezenia_bledy"].append(f"[{ts}] ({level}) ip={ip} | {msg}")
+            stats["ostrzezenia_bledy"].append({"key": f"({level}) {msg}", "ip": ip, "ts": ts})
 
     return stats
 
@@ -255,10 +293,10 @@ def analyze_app_error_log(path: Path) -> dict:
     return stats
 
 
-def build_report_text(nginx_access, nginx_error, app_stats, app_errors, now_iso) -> str:
+def build_report_text(nginx_access, nginx_error, app_stats, app_errors, report_time) -> str:
     lines: list[str] = []
     lines.append("=" * 78)
-    lines.append(f"RAPORT ANALIZY LOGOW BLUE TEAM | {now_iso}")
+    lines.append(f"RAPORT ANALIZY LOGOW BLUE TEAM | {report_time}")
     lines.append("=" * 78)
 
     # 1. NGINX ACCESS
@@ -284,8 +322,8 @@ def build_report_text(nginx_access, nginx_error, app_stats, app_errors, now_iso)
     for ep, count in nginx_access["endpointy"].most_common(10):
         lines.append(f"    - {ep:<44} ({count})")
 
-    lines.append(f"\n  Zdarzenia bezpieczenstwa / odrzucone zapytania HTTP (ostatnie 20 z {len(nginx_access['zdarzenia_bezpieczenstwa'])}):")
-    for ev in nginx_access["zdarzenia_bezpieczenstwa"][-20:]:
+    lines.append(f"\n  Zdarzenia bezpieczenstwa / odrzucone zapytania HTTP (lacznie {len(nginx_access['zdarzenia_bezpieczenstwa'])}, pogrupowane):")
+    for ev in group_events(nginx_access["zdarzenia_bezpieczenstwa"]):
         lines.append(f"    ! {ev}")
 
     # 2. NGINX ERROR
@@ -324,12 +362,12 @@ def build_report_text(nginx_access, nginx_error, app_stats, app_errors, now_iso)
     for ev in app_stats["zdarzenia_serwisowe"][-15:]:
         lines.append(f"    * {ev}")
 
-    lines.append(f"\n  Zdarzenia autoryzacji i logowania ({len(app_stats['zdarzenia_autoryzacji'])}):")
-    for ev in app_stats["zdarzenia_autoryzacji"][-15:]:
+    lines.append(f"\n  Zdarzenia autoryzacji i logowania (lacznie {len(app_stats['zdarzenia_autoryzacji'])}, pogrupowane):")
+    for ev in group_events(app_stats["zdarzenia_autoryzacji"]):
         lines.append(f"    * {ev}")
 
-    lines.append(f"\n  Ostrzezenia i bledy w app.log ({len(app_stats['ostrzezenia_bledy'])}):")
-    for ev in app_stats["ostrzezenia_bledy"][-15:]:
+    lines.append(f"\n  Ostrzezenia i bledy w app.log (lacznie {len(app_stats['ostrzezenia_bledy'])}, pogrupowane):")
+    for ev in group_events(app_stats["ostrzezenia_bledy"]):
         lines.append(f"    ! {ev}")
 
     # 4. FASTAPI ERROR.LOG
@@ -354,7 +392,7 @@ def export_to_pdf(report_text, output_path: Path) -> None:
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=12)
     pdf.add_page()
-    pdf.set_font("Courier", size=7.5)
+    pdf.set_font("Times", size=10)
 
     for line in report_text.splitlines():
         # Bezpieczna normalizacja do ASCII na wypadek nietypowych znakow w logach
@@ -374,14 +412,14 @@ def export_to_pdf(report_text, output_path: Path) -> None:
 
 if __name__ == "__main__":
     now_dt = datetime.now(LOCAL_TZ)
-    now_iso = now_dt.isoformat(timespec="seconds")
+    report_time = now_dt.strftime("%d-%m-%Y %H:%M:%S")
 
     nginx_access_data = analyze_nginx_access(NGINX_LOG_PATH)
     nginx_error_data = analyze_nginx_error(NGINX_ERROR_PATH)
     app_data = analyze_app_log(APP_LOG_PATH)
     app_error_data = analyze_app_error_log(APP_ERROR_PATH)
 
-    report = build_report_text(nginx_access_data, nginx_error_data, app_data, app_error_data, now_iso)
+    report = build_report_text(nginx_access_data, nginx_error_data, app_data, app_error_data, report_time)
     print(report)
 
     odp = input("Czy chcesz wygenerowac raport w postaci pliku pdf? (T/N): ").upper()

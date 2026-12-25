@@ -60,6 +60,8 @@ class Technician(Base):
     tech_id = Column(Integer, primary_key=True, autoincrement=True)
     full_name = Column(String, nullable=False)
     phone_number = Column(String, nullable=False)
+    pin_code_hash = Column(String, nullable=True)
+    pin_expires_at = Column(DateTime, nullable=True)
 
     #Relacje
     service_logs = relationship("ServiceLog", back_populates="technician")

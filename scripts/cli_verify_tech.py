@@ -33,30 +33,42 @@ def main():
         response = requests.post(verify_url, json=payload, headers=headers)
         
         if response.status_code == 200:
-            data = response.json()
-            print("\nSUKCES! Dane zautoryzowane.")
-            print(f"Komunikat z serwera: {data.get('message')}")
-            print(f"Skrytka serwisowa ({data.get('service_locker')}) zostala otwarta")
-            
-            print("\n[Prace serwisowe trwaja. Technik wykonuje zadanie...]")
-            while True:
-                command = input("Wpisz 'exit' aby zakonczyc prace i zamknac skrytke: ").strip().lower()
-                if command == 'exit':
-                    break
+            pin_code = input("Podaj 6-cyfrowy kod PIN przesłany serwisantowi: ").strip()
+            confirm_url = f"{API_URL}/api/auth/technician-confirm"
+            confirm_payload = {
+                "machine_id": machine_id,
+                "full_name": full_name,
+                "pin_code": pin_code
+            }
+            confirm_resp = requests.post(confirm_url, json=confirm_payload, headers=headers)
+
+            if confirm_resp.status_code == 200:
+                data = confirm_resp.json()
+                print("\nSUKCES! Kod PIN poprawny, dane zautoryzowane.")
+                print(f"Komunikat z serwera: {data.get('message')}")
+                print(f"Skrytka serwisowa ({data.get('service_locker')}) zostala otwarta")
+                
+                while True:
+                    command = input("Wpisz 'exit' aby zamknac skrytke w bazie: ").strip().lower()
+                    if command == 'exit':
+                        break
+                    else:
+                        print("Nieznana komenda. Wpisz 'exit'.")
+                
+                print("\n[Wysylanie sygnalu zamykania skrytki...]")
+                close_url = f"{API_URL}/api/machines/{machine_id}/service-close"
+                close_resp = requests.post(close_url, headers=headers)
+                
+                if close_resp.status_code == 200:
+                    print("Sukces! Skrytka zostala zamknieta w bazie danych")
+                    print("Stan skrytki pocztowej na maszynie zaktualizuje sie po wyjsciu z trybu serwisowego")
+                    print("Zakonczenie procedury serwisowej.")
                 else:
-                    print("Nieznana komenda. Wpisz 'exit' kiedy technik zakonczy prace.")
-            
-            print("\n[Wysylanie sygnalu zamykania skrytki...]")
-            close_url = f"{API_URL}/api/machines/{machine_id}/service-close"
-            close_resp = requests.post(close_url, headers=headers)
-            
-            if close_resp.status_code == 200:
-                print("Sukces! Skrytka zostala zamknieta w bazie danych")
-                print("Stan skrytki pocztowej na maszynie zaktualizuje sie po wyjsciu z trybu serwisowego")
-                print("Zakonczenie procedury serwisowej.")
+                    print(f"Blad przy zamykaniu: kod {close_resp.status_code}")
+                    print(close_resp.text)
             else:
-                print(f"Blad przy zamykaniu: kod {close_resp.status_code}")
-                print(close_resp.text)
+                print("\nWeryfikacja przerwana!")
+                print(f"Szczegoly: {confirm_resp.json().get('detail')}")
 
         elif response.status_code == 404:
             print("\nBlad weryfikacji! Zgloszone dane sa niepoprawne.")

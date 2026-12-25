@@ -5,6 +5,11 @@ class TechnicianVerifyRequest(BaseModel):
     machine_id: str = Field(..., min_length=1, max_length=50, pattern=r"^[A-Z]+[0-9]+$")
     full_name: str = Field(..., min_length=2, max_length=100)
 
+class TechnicianConfirmRequest(BaseModel):
+    machine_id: str = Field(..., min_length=1, max_length=50, pattern=r"^[A-Z]+[0-9]+$")
+    full_name: str = Field(..., min_length=2, max_length=100)
+    pin_code: str = Field(..., pattern=r"^\d{6}$")
+
 class RecipientPickupRequest(BaseModel):
     recipient_phone: str = Field(..., pattern=r"^[1-9]\d{8}$")
     pin_code: str =  Field(..., pattern=r"^\d{6}$")
@@ -66,3 +71,8 @@ class ClientSenderResponse(BaseModel):
     message: str
     package_number: int
     locker_id: str
+
+class TechnicianPinResponse(BaseModel):
+    success: bool
+    message: str
+    machine_id: str

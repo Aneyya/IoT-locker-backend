@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 def recipient_pickup(
     machine_id: str, 
     payload: sch.RecipientPickupRequest,
-    api_key: str = Depends(sec.verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_machine_access),
     db: Session = Depends(get_db)):
 
     logger.info(f"Proba odbioru paczki na maszynie {machine_id} telefon: {payload.recipient_phone}")
@@ -87,7 +87,7 @@ def recipient_pickup(
 def sender_create_package(
     machine_id: str, 
     payload: sch.SenderCreateRequest,
-    api_key: str = Depends(sec.verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_machine_access),
     db: Session = Depends(get_db)):
 
     logger.info(f"Rozpoczecie nadania paczki na maszynie {machine_id} do maszyny docelowej {payload.target_machine_id}")

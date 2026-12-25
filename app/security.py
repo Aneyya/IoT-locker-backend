@@ -1,5 +1,5 @@
 import hashlib, secrets, os, logging
-from fastapi import Header, HTTPException, status
+from fastapi import Header,  Depends, HTTPException, status
 from dotenv import load_dotenv
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
@@ -74,14 +74,26 @@ def verify_rasp_api_key(x_api_key: str = Header(None, alias="x-api-key")) -> str
             detail="ERROR: Brak autoryzacji urzadzenia IoT (nieprawidlowy API KEY)"
         )
     logger.info(f"Autoryzacja MASZYNY poprawna (owner={owner})")
-    return x_api_key
+    return owner
+
+def verify_rasp_machine_access(machine_id: str, owner: str = Depends(verify_rasp_api_key)) -> str:
+    if owner.upper() != machine_id.upper():
+        logger.warning(
+            f"Odrzucono probe dostepu: klucz owner={owner} probowal uzyc zasobu machine_id={machine_id}"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="ERROR: Klucz API nie ma uprawnien do tej maszyny"
+        )
+    return owner
+
 
 def hash_password(password: str) -> str:
     return ph.hash(password)
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
-        return ph.verify(hashed_password, plain_password,)
+        return ph.verify(hashed_password, plain_password)
     except (VerifyMismatchError, InvalidHashError):
         return False
 

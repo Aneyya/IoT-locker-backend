@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 import database_model as dbm
 import schemas as sch
-from security import verify_admin_api_key, verify_rasp_api_key
+from security import verify_admin_api_key, verify_rasp_machine_access
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 @router.get("/api/machines/{machine_id}/lockers", tags=["Maszyna IoT"], response_model=sch.MachineStatusResponse)
 def get_machine_lockers(
     machine_id: str,
-    api_key: str = Depends(verify_rasp_api_key),
+    api_key: str = Depends(verify_rasp_machine_access),
     db: Session = Depends(get_db)):
 
     logger.info(f"Pobieranie stanu skrytek dla maszyny {machine_id}")

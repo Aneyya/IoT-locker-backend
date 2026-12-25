@@ -55,7 +55,7 @@ def get_current_courier(
 def courier_login(
     payload: sch.CourierLoginRequest, 
     db: Session = Depends(get_db), 
-    api_key: str = Depends(sec.verify_rasp_api_key)):
+    api_key: str = Depends(sec.verify_rasp_machine_access)):
 
     logger.info(f"Proba logowania kuriera {payload.courier_login}")
 
@@ -96,7 +96,7 @@ def courier_login(
 
 @router.post("/api/auth/courier-logout", tags=["Kurier"], response_model=sch.SuccessResponse)
 def courier_logout(
-    api_key: str = Depends(sec.verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_machine_access),
     db: Session = Depends(get_db), 
     courier: dbm.Courier = Depends(get_current_courier)):
 
@@ -119,7 +119,7 @@ def courier_logout(
 @router.get("/api/machines/{machine_id}/courier/pickups", tags=["Kurier"], response_model=sch.CourierPickupsResponse)
 def get_courier_pickups(
     machine_id: str,
-    api_key: str = Depends(sec.verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_machine_access),
     db: Session = Depends(get_db), 
     courier: dbm.Courier = Depends(get_current_courier)):
 
@@ -161,7 +161,7 @@ def get_courier_pickups(
 @router.post("/api/machines/{machine_id}/courier/confirm-pickups", tags=["Kurier"], response_model=sch.CourierPickupsResponse)
 def confirm_courier_pickups(
     machine_id: str, 
-    api_key: str = Depends(sec.verify_rasp_api_key),
+    api_key: str = Depends(sec.verify_rasp_machine_access),
     db: Session = Depends(get_db), 
     courier: dbm.Courier = Depends(get_current_courier)):
 
@@ -228,7 +228,7 @@ def confirm_courier_pickups(
 def courier_deliver(
     machine_id: str, 
     payload: sch.CourierDeliverRequest,
-    api_key: str = Depends(sec.verify_rasp_api_key), 
+    api_key: str = Depends(sec.verify_rasp_machine_access), 
     db: Session = Depends(get_db), 
     courier: dbm.Courier = Depends(get_current_courier)):
 
